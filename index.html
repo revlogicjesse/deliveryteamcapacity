@@ -5924,6 +5924,37 @@ function calChipLabel(t) {
   return t.title || `${tripPlaceLabel(t)}${t.accounts?.account_name ? ' \u00b7 ' + t.accounts.account_name : ''}`;
 }
 
+// Short names for calendar chips: first name, or first name + last initial when
+// someone else in the travel roster shares that first name, so a name means the
+// same person on every chip.
+function calShortName(person) {
+  const parts = (person?.full_name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'Unknown';
+  const first = parts[0];
+  const clash = travelPeople().all.some(p =>
+    p.id !== person.id && (p.full_name || '').trim().split(/\s+/)[0]?.toLowerCase() === first.toLowerCase());
+  return clash && parts.length > 1 ? `${first} ${parts[parts.length - 1][0]}` : first;
+}
+
+// Everyone on the trip, ignoring the person filter: the point of the calendar
+// is seeing who is travelling together.
+function calTripPeople(t) {
+  return tripAttendeesFor(t.id)
+    .map(a => allPeople.find(p => p.id === a.person_id))
+    .filter(Boolean)
+    .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''));
+}
+
+function calMonthChipLabel(t) {
+  const names = calTripPeople(t).map(calShortName);
+  return names.length ? `${calChipLabel(t)} \u00b7 ${names.join(', ')}` : calChipLabel(t);
+}
+
+function calMonthChipTitle(t) {
+  const names = calTripPeople(t).map(p => p.full_name);
+  return `${calChipLabel(t)} \u00b7 ${formatTripDates(t)}${names.length ? '\n' + names.join(', ') : ''}`;
+}
+
 function renderCalendar() {
   const body = document.getElementById('cal-body');
   if (!body) return;
@@ -5997,7 +6028,7 @@ function renderCalendarMonth(body) {
       return `<div class="cal-chip ${purposeBarClass(s.trip.purpose)}"
         style="left:calc(${left}% + 4px);width:calc(${width}% - 8px);top:${26 + s.lane * 20}px"
         onclick="openTripForm('${s.trip.id}')"
-        title="${escHtml(calChipLabel(s.trip))} \u00b7 ${escHtml(formatTripDates(s.trip))}">${escHtml(calChipLabel(s.trip))}</div>`;
+        title="${escHtml(calMonthChipTitle(s.trip))}">${escHtml(calMonthChipLabel(s.trip))}</div>`;
     }).join('');
 
     html += `<div class="cal-week" style="height:${height}px">
